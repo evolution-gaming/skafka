@@ -691,35 +691,11 @@ object Consumer {
           for {
             records <- call1("poll") { self.poll(timeout) }
             now     <- Clock[F].realTime
-            _       <- records
-              .values
-              .values
-              .flatMap { _.toList }
-              .groupBy { _.topic }
-              .toList
-              .foldMapM {
-                case (topic, records) =>
-                  val bytes = records.foldLeft(0) {
-                    case (bytes, record) =>
-                      bytes + record.value.foldMap { _.serializedSize }
-                  }
-                  val age = records
-                    .foldLeft(none[Long]) {
-                      case (timestamp, record) =>
-                        record
-                          .timestampAndType
-                          .fold {
-                            timestamp
-                          } { timestampAndType =>
-                            val timestamp1 = timestampAndType
-                              .timestamp
-                              .toEpochMilli
-                            timestamp.fold { timestamp1 } { _ min timestamp1 }.some
-                          }
-                    }
-                    .map { timestamp => now - timestamp.millis }
-                  metrics.poll(topic, bytes = bytes, records = records.size, age = age)
-              }
+            _       <- PollStats.byTopic(records).toList.foldMapM {
+              case (topic, stats) =>
+                val age = stats.minTimestampOption.map { timestamp => now - timestamp.millis }
+                metrics.poll(topic, bytes = stats.bytes, records = stats.records, age = age)
+            }
           } yield records
 
         def commit: F[Unit] = {

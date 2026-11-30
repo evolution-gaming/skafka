@@ -38,6 +38,9 @@ class RecordsConversionBenchmark {
   @Param(Array("1", "25", "500", "3000"))
   var recordsPerPoll: Int = 0
 
+  @Param(Array("13"))
+  var partitions: Int = 0
+
   private implicit val runtime: IORuntime = IORuntime.global
 
   // JMH drives state through mutable fields and lifecycle hooks, so `var` is required here.
@@ -45,7 +48,7 @@ class RecordsConversionBenchmark {
 
   @Setup(Level.Trial)
   def setup(): Unit = {
-    recordsJ = RecordsConversionBenchmark.recordsJ(recordsPerPoll)
+    recordsJ = RecordsConversionBenchmark.recordsJ(recordsPerPoll, partitions)
   }
 
   /** `IO` run by the runtime on its compute pool, as in a consumer. One invocation runs `IoBatch` conversions in one
@@ -54,8 +57,8 @@ class RecordsConversionBenchmark {
   @Benchmark
   @OperationsPerInvocation(RecordsConversionBenchmark.IoBatch)
   def ioRuntime(hole: Blackhole): Unit = {
-    recordsJ
-      .asScala[IO]
+    // `asScala` may do part of the work when it is called, so each run calls it again, as each poll does
+    IO.defer { recordsJ.asScala[IO] }
       .map { records => hole.consume(records) }
       .replicateA_(RecordsConversionBenchmark.IoBatch)
       .unsafeRunSync()
@@ -71,17 +74,16 @@ object RecordsConversionBenchmark {
 
   final val IoBatch = 100
 
-  private val Topic      = "topic"
-  private val Partitions = 13
-  private val Header     = Array.fill[Byte](200)(1)
+  private val Topic  = "topic"
+  private val Header = Array.fill[Byte](200)(1)
 
   /** Built like `KafkaConsumer` builds a poll result: a `java.util.HashMap` of `java.util.ArrayList`s. Scala
     * collections behind `asJava` would allocate on every lookup and iteration, which real polls do not.
     */
-  private def recordsJ(records: Int): ConsumerRecordsJ[String, Unit] = {
+  private def recordsJ(records: Int, partitions: Int): ConsumerRecordsJ[String, Unit] = {
     val byPartition = new HashMapJ[TopicPartitionJ, ListJ[ConsumerRecordJ[String, Unit]]]()
     (0 until records).foreach { index =>
-      val partition = index % Partitions
+      val partition = index % partitions
       byPartition
         .computeIfAbsent(new TopicPartitionJ(Topic, partition), (_: TopicPartitionJ) => new ArrayListJ())
         .add(recordJ(partition = partition, offset = index.toLong))

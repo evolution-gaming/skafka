@@ -34,14 +34,14 @@ One operation converts one poll result of `recordsPerPoll` records.
 
 | Benchmark | recordsPerPoll | Score | Allocation |
 | --- | ---: | ---: | ---: |
-| `ioRuntime` | 1 | 4 430 552 ± 515 642 | 795 |
-| `ioRuntime` | 25 | 404 780 ± 13 655 | 14 043 |
-| `ioRuntime` | 500 | 35 803 ± 1 262 | 233 731 |
-| `ioRuntime` | 3000 | 6 518 ± 80 | 1 390 780 |
-| `tryEffect` | 1 | 10 097 098 ± 128 276 | 704 |
-| `tryEffect` | 25 | 423 630 ± 4 176 | 14 248 |
-| `tryEffect` | 500 | 37 450 ± 712 | 233 552 |
-| `tryEffect` | 3000 | 6 430 ± 67 | 1 390 432 |
+| `ioRuntime` | 1 | 3 669 987 ± 610 717 | 803 |
+| `ioRuntime` | 25 | 429 902 ± 3 940 | 13 795 |
+| `ioRuntime` | 500 | 37 937 ± 527 | 233 604 |
+| `ioRuntime` | 3000 | 6 783 ± 45 | 1 390 812 |
+| `tryEffect` | 1 | 8 055 541 ± 34 809 | 752 |
+| `tryEffect` | 25 | 447 144 ± 1 813 | 14 040 |
+| `tryEffect` | 500 | 39 483 ± 578 | 233 552 |
+| `tryEffect` | 3000 | 6 828 ± 220 | 1 390 429 |
 
 Replace this table when the baseline moves. The before and after of a single change belong in the description of the
 pull request that makes it.

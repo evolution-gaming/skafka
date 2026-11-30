@@ -711,7 +711,7 @@ object Consumer {
             now     <- Clock[F].realTime
             _       <- PollStats.byTopic(records).toList.foldMapM {
               case (topic, stats) =>
-                val age = stats.minTimestampOption.map { timestamp => now - timestamp.millis }
+                val age = stats.minTimestamp.map(timestamp => now - timestamp.millis)
                 metrics.poll(topic, bytes = stats.bytes, records = stats.records, age = age)
             }
           } yield records

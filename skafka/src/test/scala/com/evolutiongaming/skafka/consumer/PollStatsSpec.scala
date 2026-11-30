@@ -40,10 +40,8 @@ class PollStatsSpec extends AnyWordSpec with Matchers {
       val stats = PollStats.byTopic(records)
 
       stats.keySet shouldEqual Set("topic-a", "topic-b")
-      stats("topic-a") shouldEqual PollStats(bytes = 15, records = 3, minTimestamp = 100L)
-      stats("topic-a").minTimestampOption shouldEqual Some(100L)
-      stats("topic-b") shouldEqual PollStats(bytes = 7, records = 1, minTimestamp = Long.MaxValue)
-      stats("topic-b").minTimestampOption shouldEqual None
+      stats("topic-a") shouldEqual PollStats(bytes = 15, records = 3, minTimestamp = Some(100L))
+      stats("topic-b") shouldEqual PollStats(bytes = 7, records = 1, minTimestamp = None)
     }
 
     "return no topics for empty records" in {

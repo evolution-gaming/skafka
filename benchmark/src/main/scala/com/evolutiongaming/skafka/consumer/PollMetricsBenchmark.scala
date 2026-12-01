@@ -37,7 +37,6 @@ class PollMetricsBenchmark {
 
   private implicit val runtime: IORuntime = IORuntime.global
 
-  // JMH drives state through mutable fields and lifecycle hooks, so `var` is required here.
   private var consumer: Consumer[IO, String, Unit]            = Consumer.empty[IO, String, Unit]
   private var consumerWithMetrics: Consumer[IO, String, Unit] = Consumer.empty[IO, String, Unit]
   private var release: IO[Unit]                               = IO.unit

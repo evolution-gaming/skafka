@@ -2,9 +2,7 @@ package com.evolutiongaming.skafka.consumer
 
 import com.evolutiongaming.skafka.Topic
 
-/** Sizes of polled records of one topic, as reported to [[ConsumerMetrics.poll]].
-  *
-  * @param minTimestamp
+/** @param minTimestamp
   *   the oldest record timestamp in epoch millis, or `None` if no record has a timestamp
   */
 private[consumer] final case class PollStats(bytes: Int, records: Int, minTimestamp: Option[Long]) {
@@ -32,8 +30,6 @@ private[consumer] object PollStats {
 
   val Empty: PollStats = PollStats(bytes = 0, records = 0, minTimestamp = None)
 
-  /** One pass over the records, without copying them into new collections.
-    */
   def byTopic[K, V](records: ConsumerRecords[K, V]): Map[Topic, PollStats] = {
     records.values.foldLeft(Map.empty[Topic, PollStats]) {
       case (statsByTopic, (topicPartition, partitionRecords)) =>
@@ -44,9 +40,6 @@ private[consumer] object PollStats {
     }
   }
 
-  /** Keeps `minTimestamp` unless `timestamp` is older, so a new `Some` is allocated only when the minimum changes,
-    * which is rare as timestamps grow with offsets.
-    */
   private def older(minTimestamp: Option[Long], timestamp: Long): Option[Long] = {
     if (minTimestamp.exists(_ <= timestamp)) minTimestamp else Some(timestamp)
   }

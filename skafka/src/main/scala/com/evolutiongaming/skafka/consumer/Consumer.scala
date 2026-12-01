@@ -248,7 +248,8 @@ object Consumer {
     */
   private sealed abstract class Main[F[_]] {
 
-    /** Topics of the assigned partitions, read directly from the Java assignment, for `withMetrics1`.
+    /** Topics of all partitions assigned now, by `assign` or by the group for `subscribe`, read directly from the Java
+      * assignment, for `withMetrics1`.
       */
     def assignedTopics: F[Set[Topic]]
   }

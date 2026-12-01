@@ -56,16 +56,11 @@ object FromBytes {
       extends FromBytes[F, A] {
 
     def apply(bytes: Bytes, topic: Topic): F[A] = lift(f(bytes, topic))
-
-    def mapK[G[_]](fg: F ~> G): Unsafe[G, A] = new Unsafe[G, A](f, a => fg(lift(a)))
   }
 
   implicit class FromBytesOps[F[_], A](val self: FromBytes[F, A]) extends AnyVal {
 
-    def mapK[G[_]](f: F ~> G): FromBytes[G, A] = self match {
-      case a: Const[F, A] @unchecked  => new Const(a.value, f(a.fa))
-      case a: Unsafe[F, A] @unchecked => a.mapK(f)
-      case _                          => (a: Bytes, topic: Topic) => f(self(a, topic))
-    }
+    // Runs `f` for each record, so the result has no `Const` or `Unsafe` fast path in `asJava`
+    def mapK[G[_]](f: F ~> G): FromBytes[G, A] = (a: Bytes, topic: Topic) => f(self(a, topic))
   }
 }

@@ -8,6 +8,7 @@ import org.scalatest.wordspec.AnyWordSpec
 
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets.UTF_8
+import java.util.concurrent.atomic.AtomicInteger
 import scala.util.{Failure, Success, Try}
 
 class FromBytesSpec extends AnyWordSpec with Matchers {
@@ -57,18 +58,23 @@ class FromBytesSpec extends AnyWordSpec with Matchers {
 
   "FromBytes.mapK" should {
 
-    "keep the constant of unitFromBytes" in {
-      val fromBytes = FromBytes.unitFromBytes[Try].mapK(tryToEither)
+    "run the transformation for each record of unitFromBytes and stringFromBytes" in {
+      val transformations      = new AtomicInteger(0)
+      val counting: Try ~> Try = new (Try ~> Try) {
+        def apply[A](value: Try[A]): Try[A] = {
+          transformations.incrementAndGet()
+          value
+        }
+      }
 
-      fromBytes shouldBe a[FromBytes.Const[Either[Throwable, *], Unit] @unchecked]
-      fromBytes(bytes, "topic") shouldEqual Right(())
+      FromBytes.unitFromBytes[Try].mapK(counting).asJava.deserialize("topic", bytes) shouldEqual (())
+      FromBytes.stringFromBytes[Try].mapK(counting).asJava.deserialize("topic", bytes) shouldEqual "value"
+      transformations.get() shouldEqual 2
     }
 
-    "keep the synchronous decoder of stringFromBytes" in {
-      val fromBytes = FromBytes.stringFromBytes[Try].mapK(tryToEither)
-
-      fromBytes shouldBe a[FromBytes.Unsafe[Either[Throwable, *], String] @unchecked]
-      fromBytes(bytes, "topic") shouldEqual Right("value")
+    "return the same values" in {
+      FromBytes.unitFromBytes[Try].mapK(tryToEither).apply(bytes, "topic") shouldEqual Right(())
+      FromBytes.stringFromBytes[Try].mapK(tryToEither).apply(bytes, "topic") shouldEqual Right("value")
     }
   }
 }

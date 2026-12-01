@@ -241,7 +241,17 @@ object Consumer {
     }
   }
 
-  private sealed abstract class Main
+  /** The consumer made by [[fromConsumerJ1]].
+    *
+    * TODO temporary until the next major release (22.x): move `assignedTopics` to [[Consumer]], so `withMetrics1` does
+    * not need to match on `Main`.
+    */
+  private sealed abstract class Main[F[_]] {
+
+    /** Topics of the assigned partitions, read directly from the Java assignment, for `withMetrics1`.
+      */
+    def assignedTopics: F[Set[Topic]]
+  }
 
   def of[F[_]: ToTry: Async, K, V](
     config: ConsumerConfig
@@ -342,7 +352,7 @@ object Consumer {
         } yield result
       }
 
-      new Main with Consumer[F, K, V] {
+      new Main[F] with Consumer[F, K, V] {
 
         def assign(partitions: Nes[TopicPartition]): F[Unit] = {
           val partitionsJ = partitions.toList.map { _.asJava }.asJavaCollection
@@ -354,6 +364,14 @@ object Consumer {
             result <- serialNonBlocking { consumer.assignment() }
             result <- topicPartitionsSetF[F](result)
           } yield result
+        }
+
+        def assignedTopics: F[Set[Topic]] = {
+          serialNonBlocking {
+            val topics = Set.newBuilder[Topic]
+            consumer.assignment().forEach { partitionJ => topics.addOne(partitionJ.topic()) }
+            topics.result()
+          }
         }
 
         def subscribe(topics: Nes[Topic], listener: RebalanceListener1[F]): F[Unit] = {
@@ -564,20 +582,20 @@ object Consumer {
 
   implicit class ConsumerOps[F[_], K, V](val self: Consumer[F, K, V]) extends AnyVal {
 
+    /** Call it on a consumer made by `Consumer.of` or `fromConsumerJ1` before `withLogging` or `mapK`, so its metrics
+      * read the assigned topics directly from Kafka.
+      */
     def withMetrics1[E](
       metrics: ConsumerMetrics[F]
     )(implicit F: MonadError[F, E], measureDuration: MeasureDuration[F], clock: Clock[F]): Consumer[F, K, V] = {
 
       implicit val monoidUnit: Monoid[F[Unit]] = Applicative.monoid[F, Unit]
 
-      val topics = for {
-        topicPartitions <- self.assignment
-      } yield
-        for {
-          topicPartition <- topicPartitions
-        } yield {
-          topicPartition.topic
-        }
+      // TODO temporary until the next major release (22.x): call `self.assignedTopics` once it is part of `Consumer`
+      val topics: F[Set[Topic]] = self match {
+        case main: Main[F] @unchecked => main.assignedTopics
+        case _                        => self.assignment.map { _.map { _.topic } }
+      }
 
       def call[A](name: String, topics: Iterable[Topic])(fa: F[A]): F[A] = {
         for {
@@ -691,35 +709,11 @@ object Consumer {
           for {
             records <- call1("poll") { self.poll(timeout) }
             now     <- Clock[F].realTime
-            _       <- records
-              .values
-              .values
-              .flatMap { _.toList }
-              .groupBy { _.topic }
-              .toList
-              .foldMapM {
-                case (topic, records) =>
-                  val bytes = records.foldLeft(0) {
-                    case (bytes, record) =>
-                      bytes + record.value.foldMap { _.serializedSize }
-                  }
-                  val age = records
-                    .foldLeft(none[Long]) {
-                      case (timestamp, record) =>
-                        record
-                          .timestampAndType
-                          .fold {
-                            timestamp
-                          } { timestampAndType =>
-                            val timestamp1 = timestampAndType
-                              .timestamp
-                              .toEpochMilli
-                            timestamp.fold { timestamp1 } { _ min timestamp1 }.some
-                          }
-                    }
-                    .map { timestamp => now - timestamp.millis }
-                  metrics.poll(topic, bytes = bytes, records = records.size, age = age)
-              }
+            _       <- PollStats.byTopic(records).toList.foldMapM {
+              case (topic, stats) =>
+                val age = stats.minTimestamp.map(timestamp => now - timestamp.millis)
+                metrics.poll(topic, bytes = stats.bytes, records = stats.records, age = age)
+            }
           } yield records
 
         def commit: F[Unit] = {

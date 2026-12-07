@@ -172,7 +172,7 @@ object ConsumerConverters {
     records: List[ConsumerRecord[K, V]]
   ): Boolean = {
     records.forall { record =>
-      val sameTopic = record.topicPartition.topic == partitionJ.topic()
+      val sameTopic     = record.topicPartition.topic == partitionJ.topic()
       val samePartition = record.topicPartition.partition.value == partitionJ.partition()
       sameTopic && samePartition
     }

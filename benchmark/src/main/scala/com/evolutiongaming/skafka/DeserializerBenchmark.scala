@@ -10,12 +10,14 @@ import org.openjdk.jmh.infra.Blackhole
 
 import java.nio.ByteBuffer
 import java.util.concurrent.TimeUnit
+import scala.util.Try
 
 /** Cost of the Java deserializers that skafka gives to the Kafka client for the built-in [[FromBytes]], which the
   * client calls for the key and the value of every polled record.
   *
   * Each deserializer is called the way the client calls it: `deserialize(topic, headers, ByteBuffer)`, with the buffer
-  * of one record. `F` is `IO`, as in a typical consumer. The key has 36 bytes, the value 1 KiB.
+  * of one record. `io*` decode in `IO`, as `Consumer.of` does in a typical consumer, `try*` in `Try`, as
+  * `Consumer.withSyncDecode` does.
   *
   * To run: {{{sbt "benchmark/Jmh/run com.evolutiongaming.skafka.DeserializerBenchmark"}}}
   */
@@ -29,26 +31,45 @@ class DeserializerBenchmark {
 
   private implicit val runtime: IORuntime = IORuntime.global
 
-  private val unitDeserializer: Deserializer[Unit]     = FromBytes.unitFromBytes[IO].asJava
-  private val stringDeserializer: Deserializer[String] = FromBytes.stringFromBytes[IO].asJava
-  private val bytesDeserializer: Deserializer[Bytes]   = FromBytes.bytesFromBytes[IO].asJava
+  private val ioUnit: Deserializer[Unit]     = FromBytes.unitFromBytes[IO].asJava
+  private val ioString: Deserializer[String] = FromBytes.stringFromBytes[IO].asJava
+  private val ioBytes: Deserializer[Bytes]   = FromBytes.bytesFromBytes[IO].asJava
+
+  private val tryUnit: Deserializer[Unit]     = FromBytes.unitFromBytes[Try].asJava
+  private val tryString: Deserializer[String] = FromBytes.stringFromBytes[Try].asJava
+  private val tryBytes: Deserializer[Bytes]   = FromBytes.bytesFromBytes[Try].asJava
 
   private val headers = new RecordHeaders()
   private val key     = ByteBuffer.wrap(Array.fill[Byte](36)('k'.toByte))
   private val value   = ByteBuffer.wrap(Array.fill[Byte](1024)(1))
 
   @Benchmark
-  def unitValue(hole: Blackhole): Unit = {
-    hole.consume(unitDeserializer.deserialize("topic", headers, value.duplicate()))
+  def ioUnitValue(hole: Blackhole): Unit = {
+    hole.consume(ioUnit.deserialize("topic", headers, value.duplicate()))
   }
 
   @Benchmark
-  def stringKey(hole: Blackhole): Unit = {
-    hole.consume(stringDeserializer.deserialize("topic", headers, key.duplicate()))
+  def tryUnitValue(hole: Blackhole): Unit = {
+    hole.consume(tryUnit.deserialize("topic", headers, value.duplicate()))
   }
 
   @Benchmark
-  def bytesValue(hole: Blackhole): Unit = {
-    hole.consume(bytesDeserializer.deserialize("topic", headers, value.duplicate()))
+  def ioStringKey(hole: Blackhole): Unit = {
+    hole.consume(ioString.deserialize("topic", headers, key.duplicate()))
+  }
+
+  @Benchmark
+  def tryStringKey(hole: Blackhole): Unit = {
+    hole.consume(tryString.deserialize("topic", headers, key.duplicate()))
+  }
+
+  @Benchmark
+  def ioBytesValue(hole: Blackhole): Unit = {
+    hole.consume(ioBytes.deserialize("topic", headers, value.duplicate()))
+  }
+
+  @Benchmark
+  def tryBytesValue(hole: Blackhole): Unit = {
+    hole.consume(tryBytes.deserialize("topic", headers, value.duplicate()))
   }
 }

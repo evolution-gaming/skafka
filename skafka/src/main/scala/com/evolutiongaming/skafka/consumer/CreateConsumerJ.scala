@@ -5,6 +5,7 @@ import com.evolutiongaming.catshelper.ToTry
 import com.evolutiongaming.skafka.Converters.*
 import com.evolutiongaming.skafka.FromBytes
 import org.apache.kafka.clients.consumer.{KafkaConsumer, Consumer as ConsumerJ}
+import org.apache.kafka.common.serialization.Deserializer
 
 object CreateConsumerJ {
 
@@ -13,8 +14,14 @@ object CreateConsumerJ {
     fromBytesK: FromBytes[F, K],
     fromBytesV: FromBytes[F, V]
   ): F[ConsumerJ[K, V]] = {
-    val deserializerK = fromBytesV.asJava
-    val deserializerV = fromBytesK.asJava
-    Sync[F].blocking { new KafkaConsumer(config.properties, deserializerV, deserializerK) }
+    withDeserializers(config, fromBytesK.asJava, fromBytesV.asJava)
+  }
+
+  private[consumer] def withDeserializers[F[_]: Sync, K, V](
+    config: ConsumerConfig,
+    deserializerK: Deserializer[K],
+    deserializerV: Deserializer[V]
+  ): F[ConsumerJ[K, V]] = {
+    Sync[F].blocking { new KafkaConsumer(config.properties, deserializerK, deserializerV) }
   }
 }

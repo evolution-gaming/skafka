@@ -17,7 +17,7 @@ object FromBytes {
 
   def const[F[_], A](a: F[A]): FromBytes[F, A] = (_: Bytes, _: Topic) => a
 
-  def const[F[_]: Applicative, A](a: A): FromBytes[F, A] = new Const(a, a.pure[F])
+  def const[F[_]: Applicative, A](a: A): FromBytes[F, A] = const(a.pure[F])
 
   implicit def functorFromBytes[F[_]: Functor]: Functor[FromBytes[F, *]] = new Functor[FromBytes[F, *]] {
 
@@ -27,40 +27,16 @@ object FromBytes {
     }
   }
 
-  implicit def stringFromBytes[F[_]: FromTry]: FromBytes[F, String] = {
-    new Unsafe[F, String]((a: Bytes, _: Topic) => new String(a, UTF_8), FromTry[F].unsafe(_))
+  implicit def stringFromBytes[F[_]: FromTry]: FromBytes[F, String] = { (a: Bytes, _: Topic) =>
+    FromTry[F].unsafe { new String(a, UTF_8) }
   }
 
-  implicit def bytesFromBytes[F[_]: Applicative]: FromBytes[F, Bytes] = {
-    new Unsafe[F, Bytes]((a: Bytes, _: Topic) => a, _.pure[F])
-  }
+  implicit def bytesFromBytes[F[_]: Applicative]: FromBytes[F, Bytes] = (a: Bytes, _: Topic) => a.pure[F]
 
-  implicit def unitFromBytes[F[_]: Applicative]: FromBytes[F, Unit] = const(())
-
-  /** The same value for any input, known without running `F`.
-    *
-    * Lets the Java `Deserializer` made by `asJava` return `value` without copying the record bytes and without running
-    * `F` for each record.
-    */
-  private[skafka] final class Const[F[_], A](val value: A, val fa: F[A]) extends FromBytes[F, A] {
-
-    def apply(bytes: Bytes, topic: Topic): F[A] = fa
-  }
-
-  /** A synchronous function of the input, which may throw, lifted into `F` by `lift`.
-    *
-    * Lets the Java `Deserializer` made by `asJava` call `f` directly instead of running `F` for each record. An
-    * exception thrown by `f` fails the poll in the same way as a failed `F` does.
-    */
-  private[skafka] final class Unsafe[F[_], A](val f: (Bytes, Topic) => A, lift: (=> A) => F[A])
-      extends FromBytes[F, A] {
-
-    def apply(bytes: Bytes, topic: Topic): F[A] = lift(f(bytes, topic))
-  }
+  implicit def unitFromBytes[F[_]: Applicative]: FromBytes[F, Unit] = const(().pure[F])
 
   implicit class FromBytesOps[F[_], A](val self: FromBytes[F, A]) extends AnyVal {
 
-    // Runs `f` for each record, so the result has no `Const` or `Unsafe` fast path in `asJava`
     def mapK[G[_]](f: F ~> G): FromBytes[G, A] = (a: Bytes, topic: Topic) => f(self(a, topic))
   }
 }

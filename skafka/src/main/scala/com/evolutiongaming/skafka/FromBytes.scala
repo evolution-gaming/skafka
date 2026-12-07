@@ -14,7 +14,9 @@ trait FromBytes[F[_], A] {
 object FromBytes {
 
   def apply[F[_], A](implicit F: FromBytes[F, A]): FromBytes[F, A] = F
-
+  /** Ignores the record bytes. When converted with `asJava`, the resulting deserializer does not copy them out of the
+    * Kafka buffer, this holds through `map` and `mapK`, but not through other wrappers.
+    */
   def const[F[_], A](a: F[A]): FromBytes[F, A] = new Const(() => a)
 
   def const[F[_]: Applicative, A](a: A): FromBytes[F, A] = const(a.pure[F])

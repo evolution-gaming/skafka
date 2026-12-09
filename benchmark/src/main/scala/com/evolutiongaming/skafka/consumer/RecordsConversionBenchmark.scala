@@ -80,7 +80,7 @@ object RecordsConversionBenchmark {
   /** Built like `KafkaConsumer` builds a poll result: a `java.util.HashMap` of `java.util.ArrayList`s. Scala
     * collections behind `asJava` would allocate on every lookup and iteration, which real polls do not.
     */
-  private def recordsJ(records: Int, partitions: Int): ConsumerRecordsJ[String, Unit] = {
+  private[consumer] def recordsJ(records: Int, partitions: Int): ConsumerRecordsJ[String, Unit] = {
     val byPartition = new HashMapJ[TopicPartitionJ, ListJ[ConsumerRecordJ[String, Unit]]]()
     (0 until records).foreach { index =>
       val partition = index % partitions

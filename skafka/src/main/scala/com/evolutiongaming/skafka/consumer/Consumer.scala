@@ -241,18 +241,7 @@ object Consumer {
     }
   }
 
-  /** The consumer made by [[fromConsumerJ1]].
-    *
-    * TODO temporary until the next major release (22.x): move `assignedTopics` to [[Consumer]], so `withMetrics1` does
-    * not need to match on `Main`.
-    */
-  private sealed abstract class Main[F[_]] {
-
-    /** Topics of all partitions assigned now, by `assign` or by the group for `subscribe`, read directly from the Java
-      * assignment, for `withMetrics1`.
-      */
-    def assignedTopics: F[Set[Topic]]
-  }
+  private sealed abstract class Main
 
   def of[F[_]: ToTry: Async, K, V](
     config: ConsumerConfig
@@ -353,7 +342,7 @@ object Consumer {
         } yield result
       }
 
-      new Main[F] with Consumer[F, K, V] {
+      new Main with Consumer[F, K, V] {
 
         def assign(partitions: Nes[TopicPartition]): F[Unit] = {
           val partitionsJ = partitions.toList.map { _.asJava }.asJavaCollection
@@ -365,14 +354,6 @@ object Consumer {
             result <- serialNonBlocking { consumer.assignment() }
             result <- topicPartitionsSetF[F](result)
           } yield result
-        }
-
-        def assignedTopics: F[Set[Topic]] = {
-          serialNonBlocking {
-            val topics = Set.newBuilder[Topic]
-            consumer.assignment().forEach { partitionJ => topics.addOne(partitionJ.topic()) }
-            topics.result()
-          }
         }
 
         def subscribe(topics: Nes[Topic], listener: RebalanceListener1[F]): F[Unit] = {
@@ -583,20 +564,20 @@ object Consumer {
 
   implicit class ConsumerOps[F[_], K, V](val self: Consumer[F, K, V]) extends AnyVal {
 
-    /** Call it on a consumer made by `Consumer.of` or `fromConsumerJ1` before `withLogging` or `mapK`, so its metrics
-      * read the assigned topics directly from Kafka.
-      */
     def withMetrics1[E](
       metrics: ConsumerMetrics[F]
     )(implicit F: MonadError[F, E], measureDuration: MeasureDuration[F], clock: Clock[F]): Consumer[F, K, V] = {
 
       implicit val monoidUnit: Monoid[F[Unit]] = Applicative.monoid[F, Unit]
 
-      // TODO temporary until the next major release (22.x): call `self.assignedTopics` once it is part of `Consumer`
-      val topics: F[Set[Topic]] = self match {
-        case main: Main[F] @unchecked => main.assignedTopics
-        case _                        => self.assignment.map { _.map { _.topic } }
-      }
+      val topics = for {
+        topicPartitions <- self.assignment
+      } yield
+        for {
+          topicPartition <- topicPartitions
+        } yield {
+          topicPartition.topic
+        }
 
       def call[A](name: String, topics: Iterable[Topic])(fa: F[A]): F[A] = {
         for {

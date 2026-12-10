@@ -74,8 +74,8 @@ object RecordsConversionBenchmark {
 
   final val IoBatch = 100
 
-  private val Topic  = "topic"
-  private val Header = Array.fill[Byte](200)(1)
+  private[consumer] val Topic = "topic"
+  private val Header          = Array.fill[Byte](200)(1)
 
   /** Built like `KafkaConsumer` builds a poll result: a `java.util.HashMap` of `java.util.ArrayList`s. Scala
     * collections behind `asJava` would allocate on every lookup and iteration, which real polls do not.

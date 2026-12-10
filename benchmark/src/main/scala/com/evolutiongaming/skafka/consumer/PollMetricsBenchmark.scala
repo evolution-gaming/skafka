@@ -3,12 +3,14 @@ package com.evolutiongaming.skafka.consumer
 import cats.effect.IO
 import cats.effect.unsafe.IORuntime
 import org.apache.kafka.clients.consumer.{ConsumerRecords as ConsumerRecordsJ, MockConsumer}
+import org.apache.kafka.common.TopicPartition as TopicPartitionJ
 import org.openjdk.jmh.annotations.*
 import org.openjdk.jmh.infra.Blackhole
 
 import java.time.Duration as DurationJ
 import java.util.concurrent.TimeUnit
 import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
 
 /** Cost of the poll metrics that `withMetrics1` reports on every poll: bytes, records and the age of the oldest record
   * of each topic.
@@ -32,7 +34,7 @@ class PollMetricsBenchmark {
   @Param(Array("1", "25", "500", "3000"))
   var recordsPerPoll: Int = 0
 
-  @Param(Array("13"))
+  @Param(Array("6", "32", "100"))
   var partitions: Int = 0
 
   private implicit val runtime: IORuntime = IORuntime.global
@@ -47,7 +49,10 @@ class PollMetricsBenchmark {
     val consumerJ = new MockConsumer[String, Unit]("earliest") {
       override def poll(timeout: DurationJ): ConsumerRecordsJ[String, Unit] = recordsJ
     }
-    consumerJ.assign(recordsJ.partitions())
+    val assigned = (0 until partitions).map { partition =>
+      new TopicPartitionJ(RecordsConversionBenchmark.Topic, partition)
+    }
+    consumerJ.assign(assigned.asJava)
     val (allocated, close) = Consumer.fromConsumerJ1[IO, String, Unit](IO(consumerJ)).allocated.unsafeRunSync()
     consumer            = allocated
     consumerWithMetrics = allocated.withMetrics1[Throwable](ConsumerMetrics.empty[IO])

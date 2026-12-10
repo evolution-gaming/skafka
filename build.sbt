@@ -87,6 +87,8 @@ lazy val skafka = project
   .settings(
     name := "skafka",
     scalacOptions -= "-Ywarn-unused:params",
+    Test / fork := true,
+    Test / javaOptions += "--add-opens=java.base/java.nio=ALL-UNNAMED",
     libraryDependencies ++= Seq(
       Cats.core,
       CatsEffect.effect,

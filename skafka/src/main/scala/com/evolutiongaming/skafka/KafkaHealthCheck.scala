@@ -175,7 +175,7 @@ object KafkaHealthCheck {
       new Producer[F] {
         def send(record: Record): F[Unit] = {
           val record1 = ProducerRecord[String, String](topic = topic, key = record.key, value = record.value)
-          producer.send(record1).void
+          producer.send(record1).flatten.void
         }
       }
     }

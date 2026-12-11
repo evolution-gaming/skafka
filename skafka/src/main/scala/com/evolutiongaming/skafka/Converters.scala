@@ -1,6 +1,7 @@
 package com.evolutiongaming.skafka
 
 import java.lang.Long as LongJ
+import java.nio.ByteBuffer
 import java.time.Duration as DurationJ
 import java.util.{Optional, Collection as CollectionJ, List as ListJ, Map as MapJ, Set as SetJ}
 import cats.Monad
@@ -9,7 +10,7 @@ import cats.syntax.all.*
 import com.evolutiongaming.catshelper.CatsHelper.*
 import com.evolutiongaming.catshelper.{ApplicativeThrowable, FromTry, MonadThrowable, ToTry}
 import org.apache.kafka.clients.consumer.OffsetAndMetadata as OffsetAndMetadataJ
-import org.apache.kafka.common.header.Header as HeaderJ
+import org.apache.kafka.common.header.{Header as HeaderJ, Headers}
 import org.apache.kafka.common.serialization.{Deserializer, Serializer}
 import org.apache.kafka.common.{PartitionInfo as PartitionInfoJ, TopicPartition as TopicPartitionJ}
 
@@ -154,13 +155,29 @@ object Converters {
 
   implicit class SkafkaFromBytesOps[F[_], A](val self: FromBytes[F, A]) extends AnyVal {
 
-    def asJava(implicit toTry: ToTry[F]): Deserializer[A] = new Deserializer[A] {
-      override def configure(configs: MapJ[String, ?], isKey: Boolean): Unit = {}
+    def asJava(implicit toTry: ToTry[F]): Deserializer[A] = self match {
+      case const: FromBytes.Const[F, A] @unchecked => new ConstDeserializer(const.run)
+      case _                                       =>
+        new Deserializer[A] {
+          override def configure(configs: MapJ[String, ?], isKey: Boolean): Unit = {}
 
-      def deserialize(topic: Topic, bytes: Array[Byte]): A = self(bytes, topic).toTry.get
+          def deserialize(topic: Topic, bytes: Array[Byte]): A = self(bytes, topic).toTry.get
 
-      override def close(): Unit = {}
+          override def close(): Unit = {}
+        }
     }
+  }
+
+  /** Overrides the `ByteBuffer` variant too, as its default copies the record bytes into a new array only to pass it
+    * on.
+    */
+  private final class ConstDeserializer[F[_]: ToTry, A](run: () => F[A]) extends Deserializer[A] {
+
+    def deserialize(topic: Topic, bytes: Array[Byte]): A = run().toTry.get
+
+    override def deserialize(topic: Topic, headers: Headers, bytes: Array[Byte]): A = run().toTry.get
+
+    override def deserialize(topic: Topic, headers: Headers, buffer: ByteBuffer): A = run().toTry.get
   }
 
   implicit class SkafkaNelOps[A](val self: Nel[A]) extends AnyVal {

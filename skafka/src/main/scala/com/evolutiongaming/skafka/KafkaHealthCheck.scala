@@ -114,8 +114,11 @@ object KafkaHealthCheck {
       def consume(retry: Long): F[Either[Long, Unit]] = {
         for {
           records <- consumer.poll(config.pollTimeout)
-          found    = records.find { record => record.key.contains_(key) && record.value.contains_(value) }
-          result  <- found.fold {
+          // we produce either: `produce(s"$value")` or `produce(s"$value:$retry")`
+          found = records.find { record =>
+            record.key.contains_(key) && record.value.exists { a => a === value || a.startsWith(s"$value:") }
+          }
+          result <- found.fold {
             for {
               _ <- sleep
               _ <- produce(s"$n:$retry")

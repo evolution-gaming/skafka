@@ -23,7 +23,7 @@ object Dependencies {
   val zstd   = "com.github.luben"  % "zstd-jni"    % "1.5.7-29"
 
   object Jackson {
-    private val version = "2.23.0"
+    private val version = "2.23.1"
     val core            = "com.fasterxml.jackson.core"     % "jackson-core"            % version
     val databind        = "com.fasterxml.jackson.core"     % "jackson-databind"        % version
     val jdk8            = "com.fasterxml.jackson.datatype" % "jackson-datatype-jdk8"   % version

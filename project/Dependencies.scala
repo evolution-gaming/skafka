@@ -18,12 +18,12 @@ object Dependencies {
     val clients         = "org.apache.kafka" % "kafka-clients" % version
   }
 
-  val lz4    = "at.yawk.lz4"       % "lz4-java"    % "1.15.0"
+  val lz4    = "at.yawk.lz4"       % "lz4-java"    % "1.16.0"
   val snappy = "org.xerial.snappy" % "snappy-java" % "1.1.10.12"
   val zstd   = "com.github.luben"  % "zstd-jni"    % "1.6.0-2"
 
   object Jackson {
-    private val version = "2.23.0"
+    private val version = "2.23.1"
     val core            = "com.fasterxml.jackson.core"     % "jackson-core"            % version
     val databind        = "com.fasterxml.jackson.core"     % "jackson-databind"        % version
     val jdk8            = "com.fasterxml.jackson.datatype" % "jackson-datatype-jdk8"   % version

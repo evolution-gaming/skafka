@@ -3,7 +3,7 @@ package com.evolutiongaming.skafka.consumer
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
-import cats.data.NonEmptyList as Nel
+import cats.data.NonEmptyList
 import cats.implicits.*
 import com.evolutiongaming.skafka.*
 import com.evolutiongaming.skafka.Converters.*
@@ -78,9 +78,10 @@ class ConsumerConvertersSpec extends AnyWordSpec with Matchers {
 
     "convert ConsumerRecords grouped by partition in offset order" in {
       val expected = Map(
-        TopicPartition("topic-a", Partition.unsafe(0)) -> Nel.of(record("topic-a", 0, 1), record("topic-a", 0, 2)),
-        TopicPartition("topic-a", Partition.unsafe(1)) -> Nel.of(record("topic-a", 1, 5)),
-        TopicPartition("topic-b", Partition.unsafe(0)) -> Nel.of(record("topic-b", 0, 3))
+        TopicPartition("topic-a", Partition.unsafe(0)) -> NonEmptyList
+          .of(record("topic-a", 0, 1), record("topic-a", 0, 2)),
+        TopicPartition("topic-a", Partition.unsafe(1)) -> NonEmptyList.of(record("topic-a", 1, 5)),
+        TopicPartition("topic-b", Partition.unsafe(0)) -> NonEmptyList.of(record("topic-b", 0, 3))
       )
       val recordsJ = consumerRecordsJ(expected.map {
         case (topicPartition, records) => (topicPartition.asJava, records.toList.map(_.asJava))
@@ -99,8 +100,8 @@ class ConsumerConvertersSpec extends AnyWordSpec with Matchers {
         )
       )
       val expected = Map(
-        partitionA0 -> Nel.of(record("topic-a", 0, 1), record("topic-a", 0, 2)),
-        partitionA1 -> Nel.of(record("topic-a", 1, 5))
+        partitionA0 -> NonEmptyList.of(record("topic-a", 0, 1), record("topic-a", 0, 2)),
+        partitionA1 -> NonEmptyList.of(record("topic-a", 1, 5))
       )
 
       recordsJ.asScala[Try] shouldEqual Success(ConsumerRecords(expected))

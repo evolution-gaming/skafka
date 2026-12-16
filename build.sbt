@@ -69,7 +69,7 @@ val alias: Seq[sbt.Def.Setting[?]] =
 lazy val root = project
   .in(file("."))
   .disablePlugins(MimaPlugin)
-  .settings(name := "skafka-root")
+  .settings(name := "skafka ") // extra space to not collide with main module and for nicer name in IDE
   .settings(commonSettings)
   .settings(publish / skip := true)
   .settings(alias)

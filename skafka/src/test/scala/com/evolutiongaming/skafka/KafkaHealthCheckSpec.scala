@@ -49,6 +49,43 @@ class KafkaHealthCheckSpec extends AsyncFunSuite with Matchers {
     result.run()
   }
 
+  test("retried record counts when the first one is missed") {
+    implicit val log: Log[IO] = Log.empty[IO]
+
+    final case class State(sent: List[Record] = List.empty, results: List[Option[Throwable]] = List.empty)
+
+    def consumerOf(ref: Ref[IO, State]): KafkaHealthCheck.Consumer[IO] = new KafkaHealthCheck.Consumer[IO] {
+      def subscribe(topic: Topic): IO[Unit] = IO.unit
+
+      // misses the first record of each check, as when partitions get assigned after it was sent
+      def poll(timeout: FiniteDuration): IO[Iterable[Record]] =
+        ref.modify { state => (state.copy(sent = List.empty), state.sent.filter(_.value.exists(_.contains(":")))) }
+    }
+
+    def producerOf(ref: Ref[IO, State]): KafkaHealthCheck.Producer[IO] = new KafkaHealthCheck.Producer[IO] {
+      def send(record: Record): IO[Unit] = ref.update(state => state.copy(sent = record :: state.sent))
+    }
+
+    val result = for {
+      ref <- Ref.of[IO, State](State())
+      _   <- TestControl.executeEmbed {
+        KafkaHealthCheck.run[IO](
+          key    = "key",
+          config =
+            KafkaHealthCheck.Config(topic = "topic", initial = 0.millis, interval = 1.second, timeout = 10.seconds),
+          stop     = ref.get.map(_.results.size >= 2),
+          producer = producerOf(ref),
+          consumer = consumerOf(ref),
+          set      = error => ref.update(state => state.copy(results = error :: state.results)),
+          log      = log
+        )
+      }
+      state <- ref.get
+    } yield state.results shouldEqual List(none, none)
+
+    result.run()
+  }
+
   test("periodic healthcheck") {
     final case class State(
       checks: Int               = 0,

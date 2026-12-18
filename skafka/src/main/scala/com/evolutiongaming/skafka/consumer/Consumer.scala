@@ -25,6 +25,7 @@ import java.util.regex.Pattern
 import java.util.{Collection as CollectionJ, List as ListJ, Map as MapJ, Set as SetJ}
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
+import scala.util.Try
 
 /** See [[org.apache.kafka.clients.consumer.Consumer]]
   */
@@ -248,6 +249,24 @@ object Consumer {
   )(implicit fromBytesK: FromBytes[F, K], fromBytesV: FromBytes[F, V]): Resource[F, Consumer[F, K, V]] = {
     fromConsumerJ1(CreateConsumerJ(config, fromBytesK, fromBytesV))
   }
+
+  /** Like [[of]], but decodes keys and values with `FromBytes[Try, _]`, so `F` is not evaluated on decode path
+    */
+  def withSyncDecode[F[_]: ToTry: Async, K, V](
+    config: ConsumerConfig
+  )(implicit fromBytesK: FromBytes[Try, K], fromBytesV: FromBytes[Try, V]): Resource[F, Consumer[F, K, V]] =
+    fromConsumerJ1(CreateConsumerJ.withDeserializers[F, K, V](config, fromBytesK.asJava, fromBytesV.asJava))
+
+  /** Like [[withSyncDecode]], but with registered metrics
+    */
+  def withSyncDecode[F[_]: ToTry: Async: MeasureDuration, K, V](
+    config: ConsumerConfig,
+    metrics: ConsumerMetrics[F]
+  )(implicit fromBytesK: FromBytes[Try, K], fromBytesV: FromBytes[Try, V]): Resource[F, Consumer[F, K, V]] =
+    for {
+      consumer <- withSyncDecode[F, K, V](config)
+      _        <- metrics.exposeJavaMetrics[K, V](consumer)
+    } yield consumer.withMetrics1[Throwable](metrics)
 
   def fromConsumerJ1[F[_]: ToTry: Async, K, V](
     consumer: F[ConsumerJ[K, V]]

@@ -19,7 +19,7 @@ object Dependencies {
   }
 
   val lz4    = "at.yawk.lz4"       % "lz4-java"    % "1.16.0"
-  val snappy = "org.xerial.snappy" % "snappy-java" % "1.1.10.12"
+  val snappy = "org.xerial.snappy" % "snappy-java" % "1.1.10.13"
   val zstd   = "com.github.luben"  % "zstd-jni"    % "1.5.7-29"
 
   object Jackson {

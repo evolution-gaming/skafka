@@ -5,6 +5,9 @@ import com.evolutiongaming.config.ConfigHelper.ConfigOps
 import com.evolutiongaming.skafka.ConfigHelpers.KeystoreTypeFromConfig
 import com.typesafe.config.Config
 import org.apache.kafka.common.config.SslConfigs
+import org.apache.kafka.common.config.types.Password
+
+import scala.runtime.ScalaRunTime
 
 final case class SslSupportConfig(
   keystoreType: Option[KeystoreType]              = None,
@@ -30,6 +33,18 @@ final case class SslSupportConfig(
     (SslConfigs.SSL_TRUSTSTORE_PASSWORD_CONFIG, truststorePassword),
     (SslConfigs.SSL_ENDPOINT_IDENTIFICATION_ALGORITHM_CONFIG, endpointIdentificationAlgorithm),
   ).flattenOption
+
+  /** Hides the settings Kafka treats as passwords, so that logging a config does not leak them. */
+  override def toString: String =
+    ScalaRunTime._toString(
+      copy(
+        keystoreKey              = keystoreKey.as(Password.HIDDEN),
+        keystoreCertificateChain = keystoreCertificateChain.as(Password.HIDDEN),
+        keystorePassword         = keystorePassword.as(Password.HIDDEN),
+        truststoreCertificates   = truststoreCertificates.as(Password.HIDDEN),
+        truststorePassword       = truststorePassword.as(Password.HIDDEN),
+      )
+    )
 }
 
 object SslSupportConfig {

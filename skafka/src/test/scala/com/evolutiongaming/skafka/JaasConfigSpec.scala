@@ -27,4 +27,10 @@ class JaasConfigSpec extends AnyFunSuite with Matchers {
         endWith(";")
     )
   }
+
+  test("toString hides the credentials") {
+    JaasConfig.Plain("secret").toString shouldEqual "Plain([hidden])"
+    JaasConfig.Structured(classOf[JaasConfigSpec], "required", Map("password" -> "pass")).toString shouldEqual
+      "Structured(class com.evolutiongaming.skafka.JaasConfigSpec,required,Map(password -> [hidden]))"
+  }
 }

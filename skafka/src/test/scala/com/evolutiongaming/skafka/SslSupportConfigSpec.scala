@@ -19,7 +19,7 @@ class SslSupportConfigSpec extends AnyFunSuite with Matchers {
       |""".stripMargin
   )
 
-  test("toString hides what Kafka treats as a password, and keeps the rest") {
+  test("toString hides what Kafka treats as a password, but not the keystore location") {
     val result = SslSupportConfig(config).toString
     result should not include "secret-"
     result should include("keystore.jks")

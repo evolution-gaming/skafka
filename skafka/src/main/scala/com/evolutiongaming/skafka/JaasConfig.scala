@@ -3,6 +3,7 @@ package com.evolutiongaming.skafka
 import com.evolutiongaming.config.ConfigHelper.ConfigOps
 import com.evolutiongaming.skafka.ConfigHelpers.*
 import com.typesafe.config.{ConfigException, ConfigObject, ConfigValue}
+import org.apache.kafka.common.config.types.Password
 
 import scala.util.{Failure, Success, Try}
 
@@ -16,6 +17,8 @@ object JaasConfig {
 
   final case class Plain(entry: String) extends JaasConfig {
     override def asString(): String = entry
+
+    override def toString: String = s"Plain(${Password.HIDDEN})"
   }
 
   final case class Structured(loginModuleClass: Class[?], controlFlag: String, options: Map[String, String])
@@ -27,6 +30,11 @@ object JaasConfig {
       options
         .map { case (key, value) => s"$key='$value'" }
         .mkString("", " ", ";")
+
+    override def toString: String = {
+      val hidden = options.map { case (key, _) => key -> Password.HIDDEN }
+      s"Structured($loginModuleClass,$controlFlag,$hidden)"
+    }
   }
 
   case object Structured {

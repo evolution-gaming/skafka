@@ -5,6 +5,7 @@ import com.evolutiongaming.config.ConfigHelper.ConfigOps
 import com.evolutiongaming.skafka.ConfigHelpers.KeystoreTypeFromConfig
 import com.typesafe.config.Config
 import org.apache.kafka.common.config.SslConfigs
+import org.apache.kafka.common.config.types.Password
 
 final case class SslSupportConfig(
   keystoreType: Option[KeystoreType]              = None,
@@ -30,6 +31,17 @@ final case class SslSupportConfig(
     (SslConfigs.SSL_TRUSTSTORE_PASSWORD_CONFIG, truststorePassword),
     (SslConfigs.SSL_ENDPOINT_IDENTIFICATION_ALGORITHM_CONFIG, endpointIdentificationAlgorithm),
   ).flattenOption
+
+  override def toString: String = {
+    val hidden = copy(
+      keystoreKey              = keystoreKey.as(Password.HIDDEN),
+      keystoreCertificateChain = keystoreCertificateChain.as(Password.HIDDEN),
+      keystorePassword         = keystorePassword.as(Password.HIDDEN),
+      truststoreCertificates   = truststoreCertificates.as(Password.HIDDEN),
+      truststorePassword       = truststorePassword.as(Password.HIDDEN),
+    )
+    hidden.productIterator.mkString(s"$productPrefix(", ",", ")")
+  }
 }
 
 object SslSupportConfig {

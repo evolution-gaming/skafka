@@ -27,4 +27,11 @@ class JaasConfigSpec extends AnyFunSuite with Matchers {
         endWith(";")
     )
   }
+
+  test("toString hides the credentials") {
+    val plain      = JaasConfig.Plain("secret")
+    val structured = JaasConfig.Structured(classOf[JaasConfigSpec], "required", Map("password" -> "secret"))
+    plain.toString should not include "secret"
+    structured.toString should not include "secret"
+  }
 }

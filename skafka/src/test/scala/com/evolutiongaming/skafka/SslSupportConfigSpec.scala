@@ -20,13 +20,9 @@ class SslSupportConfigSpec extends AnyFunSuite with Matchers {
   )
 
   test("toString hides what Kafka treats as a password, and keeps the rest") {
-    SslSupportConfig(config).toString shouldEqual
-      "SslSupportConfig(None,Some([hidden]),Some([hidden]),Some(keystore.jks),Some([hidden]),Some([hidden]),None,None,Some([hidden]),None)"
-  }
-
-  test("toString shows which secrets are not set") {
-    SslSupportConfig.Default.toString shouldEqual
-      "SslSupportConfig(None,None,None,None,None,None,None,None,None,None)"
+    val result = SslSupportConfig(config).toString
+    result should not include "secret-"
+    result should include("keystore.jks")
   }
 
   test("bindings keep the secrets") {

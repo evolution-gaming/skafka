@@ -5,10 +5,8 @@ import com.evolutiongaming.skafka.ConfigHelpers.*
 import com.typesafe.config.{ConfigException, ConfigObject, ConfigValue}
 import org.apache.kafka.common.config.types.Password
 
-import scala.runtime.ScalaRunTime
 import scala.util.{Failure, Success, Try}
 
-/** `toString` hides the credentials, so that logging a config does not leak them; [[asString]] has them. */
 sealed trait JaasConfig {
   def asString(): String
 }
@@ -33,8 +31,10 @@ object JaasConfig {
         .map { case (key, value) => s"$key='$value'" }
         .mkString("", " ", ";")
 
-    override def toString: String =
-      ScalaRunTime._toString(copy(options = options.map { case (key, _) => key -> Password.HIDDEN }))
+    override def toString: String = {
+      val hidden = options.map { case (key, _) => key -> Password.HIDDEN }
+      s"Structured($loginModuleClass,$controlFlag,$hidden)"
+    }
   }
 
   case object Structured {
